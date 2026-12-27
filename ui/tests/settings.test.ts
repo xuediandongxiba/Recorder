@@ -6,12 +6,14 @@ import {
   DEFAULT_DATA_PREFS,
   DEFAULT_UI_PREFS,
   FONT_BASE_PX,
+  FONT_FAMILY_OPTIONS,
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   PAGE_FONT_KEYS,
   buildSettingsBackup,
   clampFontSize,
   countEnabledCardFields,
+  fontVarsOf,
   fontZoomOf,
   fontZoomVarsOf,
   fontSizeOf,
@@ -70,8 +72,30 @@ describe('界面与交互偏好', () => {
   })
 
   it('所有选项 key 都在枚举内', () => {
-    expect(COLOR_MODES).toEqual(['calm', 'standard', 'mono'])
+    expect(COLOR_MODES).toEqual(['crisp', 'calm', 'standard', 'mono'])
     expect(ACCENTS).toEqual(['blue', 'ink', 'forest', 'clay'])
+  })
+
+  it('字体族：默认系统字体，非法值回退，变量输出字体栈', () => {
+    expect(DEFAULT_UI_PREFS.fontFamily).toBe('system')
+    expect(DEFAULT_UI_PREFS.fontBold).toBe(false)
+    expect(normalizeUiPrefs({ fontFamily: 'comic' }).fontFamily).toBe('system')
+    expect(normalizeUiPrefs({ fontFamily: 'dengxian' }).fontFamily).toBe('dengxian')
+    expect(normalizeUiPrefs({ fontBold: true }).fontBold).toBe(true)
+    expect(fontVarsOf({ fontFamily: 'dengxian' })).toEqual({
+      '--ui-font-family': "'DengXian', 'DengXian Light', 'Microsoft YaHei UI', sans-serif",
+    })
+    expect(FONT_FAMILY_OPTIONS.map((o) => o.key)).toEqual(['system', 'yahei', 'dengxian', 'segoe', 'mono'])
+  })
+
+  it('themeAttrsOf 输出 data-font-weight', () => {
+    expect(themeAttrsOf({ ...DEFAULT_UI_PREFS, fontBold: true })['data-font-weight']).toBe('medium')
+    expect(themeAttrsOf(DEFAULT_UI_PREFS)['data-font-weight']).toBe('normal')
+  })
+
+  it('sameUiPrefs 能识别字体差异', () => {
+    expect(sameUiPrefs(DEFAULT_UI_PREFS, { ...DEFAULT_UI_PREFS, fontFamily: 'segoe' })).toBe(false)
+    expect(sameUiPrefs(DEFAULT_UI_PREFS, { ...DEFAULT_UI_PREFS, fontBold: true })).toBe(false)
   })
 
   it('themeAttrsOf 生成 base.css 需要的 data-* 属性', () => {
@@ -81,6 +105,7 @@ describe('界面与交互偏好', () => {
       'data-accent': 'clay',
       'data-motion': 'off',
       'data-failed-row': 'edge',
+      'data-font-weight': 'normal',
     })
   })
 

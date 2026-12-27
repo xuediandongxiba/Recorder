@@ -16,6 +16,7 @@ import {
   sameUiPrefs,
   themeAttrsOf,
   fontZoomVarsOf,
+  fontVarsOf,
   type DataPrefs,
   type RecordCardFields,
   type SettingsBackup,
@@ -62,6 +63,9 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
       el.setAttribute(name, value)
     }
     for (const [name, value] of Object.entries(fontZoomVarsOf(uiPrefs))) {
+      el.style.setProperty(name, value)
+    }
+    for (const [name, value] of Object.entries(fontVarsOf(uiPrefs))) {
       el.style.setProperty(name, value)
     }
   }

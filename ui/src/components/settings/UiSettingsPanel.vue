@@ -13,16 +13,19 @@ import {
   DEFAULT_UI_PREFS,
   FAILED_ROW_OPTIONS,
   FONT_BASE_PX,
+  FONT_FAMILY_OPTIONS,
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   PAGE_FONT_OPTIONS,
   clampFontSize,
   fontSizeOf,
+  fontVarsOf,
   fontZoomVarsOf,
   sameUiPrefs,
   themeAttrsOf,
   uiToneSummary,
   type FailedRowStyle,
+  type FontFamilyKey,
   type PageFontKey,
   type UiPrefs,
 } from '../../ui/settings'
@@ -44,6 +47,10 @@ const fontPxOptions = Array.from(
   { length: FONT_SIZE_MAX - FONT_SIZE_MIN + 1 },
   (_, i) => FONT_SIZE_MIN + i,
 )
+/** 当前所选字体的说明文案。 */
+const fontFaceDesc = computed(
+  () => FONT_FAMILY_OPTIONS.find((o) => o.key === draft.fontFamily)?.desc || '',
+)
 
 /** 把草稿写到 <html>（实时预览，不落盘）。 */
 function applyDraft(): void {
@@ -52,6 +59,9 @@ function applyDraft(): void {
     document.documentElement.setAttribute(name, value)
   }
   for (const [name, value] of Object.entries(fontZoomVarsOf(draft))) {
+    document.documentElement.style.setProperty(name, value)
+  }
+  for (const [name, value] of Object.entries(fontVarsOf(draft))) {
     document.documentElement.style.setProperty(name, value)
   }
 }
@@ -73,6 +83,12 @@ function toggle(key: 'motion' | 'sidebarMini' | 'confirmDelete'): void {
 }
 function setFontBase(value: number | string): void {
   draft.fontBase = clampFontSize(Number(value))
+}
+function setFontFamily(value: string): void {
+  draft.fontFamily = value as FontFamilyKey
+}
+function toggleFontBold(): void {
+  draft.fontBold = !draft.fontBold
 }
 /** 单个界面字号：'' / 'default' 表示跟随默认字号。 */
 function setPageFont(key: PageFontKey, value: string): void {
@@ -106,7 +122,7 @@ function applyReset(): void {
         <div class="ab-banner-copy">
           <div class="ab-banner-title">界面与交互</div>
           <div class="ab-banner-sub">
-            控制界面上「用多少颜色」以及常用交互习惯。低饱和模式会把彩色限制在文字、描边与小圆点上，长时间看不累眼。
+            控制界面上「用多少颜色」「用什么字体」以及常用交互习惯。新增「简约清晰」配色：白底深字、边框清楚、不铺浅色，最省眼。
           </div>
         </div>
         <span class="meta">{{ toneSummary }}</span>
@@ -120,10 +136,38 @@ function applyReset(): void {
             </svg>
           </span>
           <div class="sc-head-copy">
-            <div class="sc-title">字体大小</div>
-            <div class="sc-sub">{{ FONT_BASE_PX }}px 为基准，调大后整页连同比距一起等比放大，不只是字变大</div>
+            <div class="sc-title">字体与字号</div>
+            <div class="sc-sub">先挑一个看着清楚的字体，再按页面调字号；{{ FONT_BASE_PX }}px 为基准，调大后整页连同比距一起等比放大</div>
           </div>
           <span class="sc-count">{{ fontOverrideCount ? '已单独设置 ' + fontOverrideCount + ' 项' : '全部跟随默认' }}</span>
+        </div>
+
+        <div class="font-face-row">
+          <div class="sr-text">
+            <div class="sr-name">字体</div>
+            <div class="sr-desc">{{ fontFaceDesc }}</div>
+          </div>
+          <select
+            class="font-select wide"
+            :value="draft.fontFamily"
+            aria-label="字体"
+            data-testid="font-family"
+            @change="setFontFamily(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="o in FONT_FAMILY_OPTIONS" :key="o.key" :value="o.key">{{ o.name }}</option>
+          </select>
+          <span class="font-bold-label">加粗</span>
+          <button
+            type="button"
+            class="set-switch"
+            :class="{ on: draft.fontBold }"
+            role="switch"
+            :aria-checked="draft.fontBold"
+            aria-label="文字加粗一档"
+            title="小字号下更清楚（正文加到中等字重）"
+            data-testid="font-bold"
+            @click="toggleFontBold"
+          ></button>
         </div>
 
         <div class="font-base-row">
@@ -189,7 +233,7 @@ function applyReset(): void {
           </div>
           <span class="sc-count">{{ COLOR_MODE_OPTIONS.length }} 档</span>
         </div>
-        <div class="opt-grid cols-3">
+        <div class="opt-grid cols-4">
           <button
             v-for="o in COLOR_MODE_OPTIONS"
             :key="o.key"

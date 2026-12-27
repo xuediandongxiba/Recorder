@@ -134,11 +134,12 @@ export function sameCardFields(a: RecordCardFields, b: RecordCardFields): boolea
 
 /**
  * 配色克制程度（核心解决「颜色太多累眼」）：
+ * - crisp：简约清晰。纯白卡片 + 深色文字 + 更清楚的细边框，去掉阴影与浅色铺底，字口最清楚。
  * - calm：低饱和（默认）。强调色与状态色只出现在文字/描边/小圆点上，大面积铺底改成中性灰。
  * - standard：标准。保留原版 CarRe 的浅色铺底（蓝色浅底、失效红底等）。
  * - mono：单色。除一个强调色外全部走中性灰，状态只靠文字与图标区分。
  */
-export const COLOR_MODES = ['calm', 'standard', 'mono'] as const
+export const COLOR_MODES = ['crisp', 'calm', 'standard', 'mono'] as const
 export type ColorMode = (typeof COLOR_MODES)[number]
 
 export interface ColorModeOption {
@@ -150,6 +151,12 @@ export interface ColorModeOption {
 }
 
 export const COLOR_MODE_OPTIONS: ColorModeOption[] = [
+  {
+    key: 'crisp',
+    name: '简约清晰',
+    desc: '白底 + 深字 + 清楚的细边框，去掉阴影与浅色铺底；想看得最清楚时选它',
+    swatch: ['#ffffff', '#111827', '#3b6fd8'],
+  },
   {
     key: 'calm',
     name: '低饱和',
@@ -210,10 +217,73 @@ export interface UiPrefs {
   sidebarMini: boolean
   /** 删除记录前二次确认 */
   confirmDelete: boolean
+  /** 字体族（不同字体的字口清晰度差别很明显） */
+  fontFamily: FontFamilyKey
+  /** 文字加粗一档（小字号下更清楚） */
+  fontBold: boolean
   /** 默认字号（px，13 为基准；各页等比缩放） */
   fontBase: number
   /** 各页面单独字号覆盖，null = 跟随默认字号 */
   pageFonts: PageFonts
+}
+
+/* ---------------- 字体族 ---------------- */
+
+export const FONT_FAMILIES = ['system', 'yahei', 'dengxian', 'segoe', 'mono'] as const
+export type FontFamilyKey = (typeof FONT_FAMILIES)[number]
+
+export interface FontFamilyOption {
+  key: FontFamilyKey
+  name: string
+  desc: string
+  /** 实际写进 CSS 的 font-family 栈 */
+  stack: string
+}
+
+export const FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
+  {
+    key: 'system',
+    name: '系统默认',
+    desc: '微软雅黑 UI 打头，和改造前一致',
+    stack: "'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif",
+  },
+  {
+    key: 'yahei',
+    name: '微软雅黑',
+    desc: '字形更饱满，小字号也稳',
+    stack: "'Microsoft YaHei', 'Microsoft YaHei UI', 'Source Han Sans SC', 'Noto Sans SC', sans-serif",
+  },
+  {
+    key: 'dengxian',
+    name: '等线 DengXian',
+    desc: 'Windows 自带，笔画细、字口清楚，看长列表最省力',
+    stack: "'DengXian', 'DengXian Light', 'Microsoft YaHei UI', sans-serif",
+  },
+  {
+    key: 'segoe',
+    name: 'Segoe UI 混排',
+    desc: '英文数字用 Segoe UI，中文回退雅黑，件号日期更利落',
+    stack: "'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif",
+  },
+  {
+    key: 'mono',
+    name: '等宽',
+    desc: 'Consolas + 雅黑，列对齐最整齐，适合盯数据',
+    stack: "'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace",
+  },
+]
+
+export const FONT_FAMILY_VAR = '--ui-font-family'
+
+/** 字体族 key → CSS 栈（非法 key 回退系统默认）。 */
+export function fontFamilyStackOf(key: FontFamilyKey): string {
+  const hit = FONT_FAMILY_OPTIONS.find((o) => o.key === key) ?? FONT_FAMILY_OPTIONS[0]
+  return hit.stack
+}
+
+/** 字体相关 CSS 变量（body 的 font-family 直接消费）。 */
+export function fontVarsOf(prefs: Pick<UiPrefs, 'fontFamily'>): Record<string, string> {
+  return { [FONT_FAMILY_VAR]: fontFamilyStackOf(prefs.fontFamily) }
 }
 
 /** 可单独设置字号的界面（对应各页面根节点的 data-page）。 */
@@ -247,6 +317,8 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   failedRow: 'edge',
   sidebarMini: false,
   confirmDelete: true,
+  fontFamily: 'system',
+  fontBold: false,
   fontBase: FONT_BASE_PX,
   pageFonts: { ...DEFAULT_PAGE_FONTS },
 }
@@ -285,6 +357,8 @@ export function normalizeUiPrefs(raw: unknown): UiPrefs {
   if (typeof obj.motion === 'boolean') out.motion = obj.motion
   if (typeof obj.sidebarMini === 'boolean') out.sidebarMini = obj.sidebarMini
   if (typeof obj.confirmDelete === 'boolean') out.confirmDelete = obj.confirmDelete
+  if (isOneOf<FontFamilyKey>(obj.fontFamily, FONT_FAMILIES)) out.fontFamily = obj.fontFamily
+  if (typeof obj.fontBold === 'boolean') out.fontBold = obj.fontBold
   if (obj.fontBase !== undefined) out.fontBase = clampFontSize(obj.fontBase)
   out.pageFonts = normalizePageFonts(obj.pageFonts)
   return out
@@ -319,6 +393,8 @@ export function sameUiPrefs(a: UiPrefs, b: UiPrefs): boolean {
     a.failedRow === b.failedRow &&
     a.sidebarMini === b.sidebarMini &&
     a.confirmDelete === b.confirmDelete &&
+    a.fontFamily === b.fontFamily &&
+    a.fontBold === b.fontBold &&
     a.fontBase === b.fontBase &&
     PAGE_FONT_KEYS.every((k) => (a.pageFonts?.[k] ?? null) === (b.pageFonts?.[k] ?? null))
   )
@@ -334,6 +410,7 @@ export function themeAttrsOf(prefs: UiPrefs): Record<string, string> {
     'data-accent': prefs.accent,
     'data-motion': prefs.motion ? 'on' : 'off',
     'data-failed-row': prefs.failedRow,
+    'data-font-weight': prefs.fontBold ? 'medium' : 'normal',
   }
 }
 

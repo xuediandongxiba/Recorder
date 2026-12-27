@@ -139,7 +139,7 @@ body,
 }
 
 body {
-  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+  font-family: var(--ui-font-family, 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif);
   font-size: 12px;
   line-height: 1.5;
   color: var(--color-text);
@@ -810,6 +810,62 @@ html[data-accent='clay'] {
   --ring: 0 0 0 2px #f4ece7;
 }
 
+/* ---------- 配色克制程度：简约清晰 ----------
+   纯白卡片 + 深色文字 + 更清楚的细边框，阴影全部去掉、浅底几乎归白，
+   适合"就是要看得清楚"的场景（长时间看仍不刺眼：彩色只用于强调与状态文字）。 */
+html[data-color-mode='crisp'] {
+  --color-bg: #f3f5f9;
+  --bg: #f3f5f9;
+  --bg-grad: linear-gradient(180deg, #f7f9fc 0%, #f1f4f8 100%);
+  --color-surface-subtle: #ffffff;
+  --color-surface-muted: #f5f8fb;
+  --color-surface-hover: #eff4fb;
+  --color-row-hover: #eef4fb;
+  --color-text: #0f172a;
+  --color-text-secondary: #26303f;
+  --color-text-muted: #55606f;
+  --color-text-faint: #7b8697;
+  --color-border: #cdd5e0;
+  --color-border-subtle: #dbe2ea;
+  --color-border-strong: #c6cfdb;
+  --color-border-light: #d9e0e9;
+  --color-border-lighter: #e6ecf3;
+  --color-accent-soft: #eef3fd;
+  --color-accent-soft-subtle: #f5f8fe;
+  --color-accent-border: #c2d3f4;
+  --color-chip-bg: #f2f6fa;
+  --color-chip-text: #25303f;
+  --color-success: #12734a;
+  --color-success-soft: #f0f7f3;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fff8ec;
+  --color-danger: #c0392b;
+  --color-danger-deep: #a02b1f;
+  --color-danger-soft: #fdf3f2;
+  --color-shell-bg: #e9eef5;
+  --color-shell-border: #d3dbe6;
+  --color-sidebar-sep: #dfe6ee;
+  --shadow-sm: none;
+  --shadow-md: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.12);
+  --el-text-color-regular: #26303f;
+  --el-text-color-primary: #0f172a;
+  --el-border-color: #cdd5e0;
+  --el-border-color-light: #dbe2ea;
+  --el-fill-color-light: #f5f8fb;
+  --el-color-primary-light-9: #f5f8fe;
+  --el-color-primary-light-8: #eef3fd;
+}
+
+/* ---------- 文字加粗一档（小字号下更清楚） ---------- */
+html[data-font-weight='medium'] body {
+  font-weight: 500;
+}
+html[data-font-weight='medium'] .rec-b-title,
+html[data-font-weight='medium'] .p-title,
+html[data-font-weight='medium'] .sc-title {
+  font-weight: 800;
+}
 /* ---------- 配色克制程度：低饱和（默认） ----------
    强调色只保留在文字 / 描边 / 小圆点上；所有"浅底"改成中性灰，
    状态色（成功 / 警告 / 危险）只留文字色，不再大面积铺色。 */
