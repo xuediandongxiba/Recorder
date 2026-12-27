@@ -5,7 +5,9 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
 import './styles/base.css'
 import './styles/pages.css'
+import './styles/settings.css'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { useUiSettingsStore } from './stores/settings'
 import App from './App.vue'
 import SummaryWindow from './windows/SummaryWindow.vue'
 import SendPendingWindow from './windows/SendPendingWindow.vue'
@@ -26,6 +28,9 @@ function resolveRoot(): Component {
 }
 
 const app = createApp(resolveRoot())
-app.use(createPinia())
+const pinia = createPinia()
+app.use(pinia)
 app.use(ElementPlus, { locale: zhCn, size: 'small', zIndex: 3000 })
+// 首帧前先把「界面与交互」里的配色写到 <html>，避免启动瞬间闪一下默认配色
+useUiSettingsStore(pinia).applyTheme()
 app.mount('#app')
