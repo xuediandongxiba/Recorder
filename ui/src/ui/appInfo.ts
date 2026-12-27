@@ -1,5 +1,5 @@
 /** 关于页用的静态信息（版本、仓库、数据文件、快捷键）。改版本号时与 tauri.conf.json 一起改。 */
-export const APP_VERSION = '1.2.0'
+export const APP_VERSION = '1.3.0'
 export const REPO_URL = 'https://github.com/hype1type/Recorder'
 
 export const ABOUT_STACK = [
