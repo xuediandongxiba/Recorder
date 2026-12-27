@@ -18,7 +18,6 @@ import {
   completionDateOf,
   labStatsOf,
   progressBadgesOf,
-  sampleTypeClass,
 } from '../ui/format'
 import { DEFAULT_CARD_FIELDS, type RecordCardFields } from '../ui/settings'
 import CalendarPopup from './CalendarPopup.vue'
@@ -45,11 +44,17 @@ const emit = defineEmits<{
 }>()
 
 const failed = computed(() => props.record.status === STATUS_FAILED)
-const sampleCls = computed(() => sampleTypeClass(props.record.sample_type || ''))
 const stats = computed(() => labStatsOf(props.record.lab_records))
 const doneDate = computed(() => completionDateOf(props.record))
 const labs = computed<LabRecord[]>(() => props.record.lab_records || [])
 const titleText = computed(() => props.record.test_name || props.record.display_name || '—')
+/** 标题行右侧关键信息（件号 · 样品类型）的原生 tooltip。 */
+const keyTitle = computed(() => {
+  const parts: string[] = []
+  if (props.fields.partNo && props.record.part_no) parts.push(`件号 ${props.record.part_no}`)
+  if (props.fields.sampleType && props.record.sample_type) parts.push(`样品类型 ${props.record.sample_type}`)
+  return parts.join(' · ')
+})
 
 const badges = computed(() => progressBadgesOf(props.record))
 const stepsTitle = computed(() =>
@@ -59,13 +64,7 @@ const showLatest = computed(
   () => !!stats.value.latest && (!props.done || stats.value.latest !== doneDate.value),
 )
 /** 第二行是否还有任意一个可见字段（全关时整行不占位）。 */
-const showMeta = computed(
-  () =>
-    props.fields.partNo ||
-    props.fields.sampleType ||
-    props.fields.projectNo ||
-    props.fields.progress,
-)
+const showMeta = computed(() => props.fields.projectNo || props.fields.progress)
 /** 信息带是否还有任意一个可见字段（全关时整行不占位）。 */
 const showInfoRow = computed(
   () =>
@@ -111,11 +110,21 @@ function labResultTitle(l: LabRecord): string {
     :data-testid="done ? 'done-row' : 'progress-row'"
     @click="emit('edit')"
   >
-    <!-- 第 1 行：测试名称 + 失效标签 + 日期 -->
+    <!-- 第 1 行：测试名称 + 件号 + 样品类型（关键信息同一行同一色）+ 失效标签 + 日期 -->
     <div class="rec-b-top">
       <span class="rec-b-title">
         <span class="tt" :title="titleText">{{ titleText }}</span>
         <span v-if="failed && fields.failure" class="fail-tag">失效</span>
+      </span>
+
+      <span
+        v-if="(fields.partNo && record.part_no) || (fields.sampleType && record.sample_type)"
+        class="rec-b-key"
+        :title="keyTitle"
+      >
+        <span v-if="fields.partNo && record.part_no" class="key-item key-part">{{ record.part_no }}</span>
+        <span v-if="fields.partNo && record.part_no && fields.sampleType && record.sample_type" class="key-dot">·</span>
+        <span v-if="fields.sampleType && record.sample_type" class="key-item key-sample">{{ record.sample_type }}</span>
       </span>
 
       <div v-if="fields.date && done" class="rec-b-dates">
@@ -153,14 +162,8 @@ function labResultTitle(l: LabRecord): string {
       </div>
     </div>
 
-    <!-- 第 2 行：件号 + 样品类型 + 项目号 + 三步进度 -->
+    <!-- 第 2 行：项目号 + 三步进度（件号 / 样品类型已并入第 1 行） -->
     <div v-if="showMeta" class="rec-b-meta">
-      <span v-if="fields.partNo" class="part-chip" :title="'件号 ' + (record.part_no || '—')">
-        <span>{{ record.part_no || '—' }}</span>
-      </span>
-      <span v-if="fields.sampleType" class="tag-sample" :class="sampleCls">
-        {{ record.sample_type || '—' }}
-      </span>
       <span v-if="fields.projectNo && record.project_no" class="projno-chip" :title="'项目号 ' + record.project_no">
         <span class="k">项目号</span>
         <span class="v">{{ record.project_no }}</span>
@@ -354,13 +357,13 @@ function labResultTitle(l: LabRecord): string {
 
 .rec-b-top {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   min-width: 0;
 }
 .rec-b-title {
-  flex: 1;
-  min-width: 0;
+  flex: 0 1 auto;
+  min-width: 72px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -376,6 +379,34 @@ function labResultTitle(l: LabRecord): string {
 }
 .rec-b.failed .rec-b-title .tt {
   color: var(--color-danger-deep);
+}
+/* 标题行关键信息：件号 · 样品类型，与测试名称同字号同颜色，只占一行 */
+.rec-b-key {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  max-width: 46%;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+.rec-b-key .key-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rec-b-key .key-part {
+  font-family: var(--font-mono);
+  letter-spacing: 0.2px;
+}
+.rec-b-key .key-dot {
+  flex: none;
+  font-weight: 400;
+  color: var(--color-text-faint);
 }
 .fail-tag {
   display: inline-flex;
@@ -399,7 +430,7 @@ function labResultTitle(l: LabRecord): string {
   align-items: flex-end;
   justify-content: center;
   gap: 1px;
-  margin-left: 4px;
+  margin-left: auto;
 }
 .rec-b-date-line {
   display: inline-flex;
@@ -467,7 +498,7 @@ function labResultTitle(l: LabRecord): string {
   right: 0;
 }
 
-/* 第 2 行：件号 / 样品类型 / 项目号 / 进度 */
+/* 第 2 行：项目号 / 进度（件号与样品类型已上移到标题行） */
 .rec-b-meta {
   display: flex;
   align-items: center;
@@ -475,55 +506,6 @@ function labResultTitle(l: LabRecord): string {
   gap: 5px 7px;
   margin-top: 4px;
   min-width: 0;
-}
-.part-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 21px;
-  max-width: 148px;
-  padding: 0 6px;
-  border-radius: 5px;
-  background: #fff;
-  border: 1px solid var(--color-border-light);
-  color: var(--color-text-secondary);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  flex: 0 1 auto;
-  min-width: 54px;
-  letter-spacing: 0.1px;
-}
-.part-chip > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tag-sample {
-  display: inline-flex;
-  align-items: center;
-  height: 19px;
-  padding: 0 6px;
-  border-radius: 5px;
-  font-size: 10.5px;
-  white-space: nowrap;
-  flex: none;
-}
-.tag-sample.int {
-  background: #f1f4f8;
-  color: #5b6776;
-}
-.tag-sample.ret {
-  background: #fff7e8;
-  color: #9a6700;
-  box-shadow: inset 0 0 0 1px #f3e3c2;
-}
-.tag-sample.vave {
-  background: #f1f0fb;
-  color: #5b4bb7;
-  box-shadow: inset 0 0 0 1px #ddd9f5;
 }
 .projno-chip {
   display: inline-flex;
