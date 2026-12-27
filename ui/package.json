@@ -1,7 +1,7 @@
 {
   "name": "recorder-ui",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "type": "module",
   "description": "每日工作记录（Recorder）前端：Vue 3 + TypeScript + Vite + Element Plus + Pinia",
   "scripts": {
