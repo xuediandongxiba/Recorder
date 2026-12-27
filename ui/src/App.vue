@@ -39,6 +39,8 @@ import {
 } from './ui/format'
 import { PAGE_TITLES, type AppPage } from './ui/nav'
 import { addDaysStr, todayStr } from './ui/date'
+import { fontZoomOf } from './ui/settings'
+import { currentMonitor, getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
 import CalendarPopup from './components/CalendarPopup.vue'
 import TitleBar from './components/TitleBar.vue'
 import AppSidebar from './components/AppSidebar.vue'
@@ -253,6 +255,7 @@ function onKeydown(e: KeyboardEvent): void {
 async function onPageChanged(): Promise<void> {
   try {
     await store.refresh()
+    await autoCompleteSendOnly()
   } catch (e) {
     console.error('refresh after page change failed', e)
   }
@@ -365,6 +368,8 @@ function onSampleTypeChange(): void {
   void refreshProgress()
 }
 function onProgressChange(): void {
+  // 又勾回拍照/报告，说明不是「仅送测」了，自动退出该模式
+  if (sendOnly.value && (f.photo || f.report)) sendOnly.value = false
   void refreshProgress()
 }
 
@@ -463,14 +468,62 @@ async function onLabSaved(payload: { labName: string; requirement: string; date:
   }
 }
 
+/** 仅送测：只走送测一步，测试完成后自动进入已完成。 */
+const sendOnly = ref(false)
+function toggleSendOnly(): void {
+  sendOnly.value = !sendOnly.value
+  if (sendOnly.value) {
+    f.photo = false
+    f.report = false
+    f.reportDate = ''
+    f.send = true
+  }
+  void refreshProgress()
+}
+
+/**
+ * 仅送测记录自动完成：所有送测（lab_records）都标记完成时，转入已完成。
+ * 用 set 去重，避免同一记录在多次刷新里反复搬运。
+ */
+const autoDoneIds = new Set<string>()
+function isSendOnlyFinished(r: RecordItem): boolean {
+  if (r.send_only !== true) return false
+  const labs = r.lab_records || []
+  return labs.length > 0 && labs.every((l) => l.done === true)
+}
+async function autoCompleteSendOnly(quiet = true): Promise<void> {
+  const targets = store.panel.progress.filter((r) => isSendOnlyFinished(r) && !autoDoneIds.has(r.id))
+  if (!targets.length) return
+  let moved = 0
+  for (const r of targets) {
+    autoDoneIds.add(r.id)
+    try {
+      await recApi.recordMoveToDone(r.id)
+      moved += 1
+    } catch (e) {
+      autoDoneIds.delete(r.id)
+      console.error('auto complete send-only failed', e)
+    }
+  }
+  if (!moved) return
+  await store.refresh()
+  if (!quiet) showHint(`已把 ${moved} 条仅送测记录（测试完成）转入已完成`)
+}
+
 async function addToProgress(): Promise<void> {
   if (!filled.value || saving.value) return
   saving.value = true
+  const wantSendOnly = sendOnly.value
   try {
-    await recApi.formUpsert(buildForm())
+    const out = await recApi.formUpsert(buildForm())
+    if (wantSendOnly && out?.record) {
+      // FormInput 里没有扩展字段位，仅送测标记用 record_save(keep) 写进记录 extra
+      await recApi.recordSave({ ...out.record, send_only: true }, { mode: 'keep' })
+    }
     await store.refresh()
+    if (wantSendOnly) await autoCompleteSendOnly(false)
     drawerOpen.value = false
-    showHint('已添加到进行中')
+    showHint(wantSendOnly ? '已添加：仅送测，测试完成后自动进已完成' : '已添加到进行中')
   } catch (e) {
     await ElMessageBox.alert(String(e), '添加失败', { type: 'error' })
   } finally {
@@ -742,13 +795,36 @@ function onDocDown(): void {
 }
 void addDaysStr
 
+/** 文字调大后，窗口一并放大（按主界面字号比例），并限制在屏幕工作区内、居中。 */
+async function fitWindowToFont(): Promise<void> {
+  const zoom = Math.max(1, fontZoomOf(uiSettings.uiPrefs, 'main'))
+  if (zoom <= 1) return
+  try {
+    const win = getCurrentWindow()
+    const dpr = window.devicePixelRatio || 1
+    let w = 1280 * zoom
+    let h = 780 * zoom
+    const monitor = await currentMonitor()
+    if (monitor) {
+      w = Math.min(w, (monitor.size.width / dpr) * 0.94)
+      h = Math.min(h, (monitor.size.height / dpr) * 0.94)
+    }
+    await win.setSize(new LogicalSize(Math.round(w), Math.round(h)))
+    await win.center()
+  } catch {
+    // 浏览器预览 / 单测环境没有 Tauri 窗口 API
+  }
+}
+
 onMounted(async () => {
   document.addEventListener('mousedown', onDocDown)
   window.addEventListener('keydown', onKeydown)
   // 「界面与交互 → 启动时收起侧边栏」；窄窗口默认也收起
   if (uiSettings.uiPrefs.sidebarMini || window.innerWidth < 900) mini.value = true
+  void fitWindowToFont()
   setupAutoRefresh()
   await store.init()
+  await autoCompleteSendOnly()
   const types = store.bootstrap?.sampleTypes || []
   if (types.length && !types.includes(f.sampleType)) f.sampleType = types[0]
   try {
@@ -1056,8 +1132,19 @@ onBeforeUnmount(() => {
                 @close="calOpen = null"
               />
             </div>
+            <button
+              type="button"
+              class="only-send-btn"
+              :class="{ on: sendOnly }"
+              :aria-pressed="sendOnly"
+              title="只送测：不拍照、不出报告；测试完成后自动进入已完成"
+              data-testid="only-send"
+              @click="toggleSendOnly"
+            >
+              仅送测
+            </button>
             <span class="m-pill" :class="{ complete: isProgressComplete(f) }" data-testid="progress-pill">
-              {{ progressText(f) }}
+              {{ sendOnly ? '仅送测' : progressText(f) }}
             </span>
           </div>
           </div>
@@ -1872,6 +1959,28 @@ onBeforeUnmount(() => {
   background: var(--color-success-soft);
   color: var(--color-success);
 }
+/* 仅送测：与三个勾选项同排的轻量开关 */
+.only-send-btn {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-light);
+  background: #fff;
+  color: var(--color-text-weak);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.only-send-btn:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-deep);
+}
+.only-send-btn.on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
 .tb-spacer {
   flex: 1 1 auto;
   min-width: 0;
@@ -2048,8 +2157,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   overflow: hidden;
 }
+/* 两栏等宽等长：进行中与已完成的宽度、高度都一致 */
 .panel.left {
-  flex: 0 0 42%;
+  flex: 1 1 0;
 }
 .panel.right {
   transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
@@ -2297,10 +2407,10 @@ onBeforeUnmount(() => {
     gap: 8px;
   }
   .panel.left {
-    flex: 1 1 46%;
+    flex: 1 1 50%;
   }
   .panel.right {
-    flex: 1 1 54%;
+    flex: 1 1 50%;
   }
   .p-hint,
   .qr-tip {
