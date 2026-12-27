@@ -26,6 +26,21 @@ cd ui; npm install --ignore-scripts; cd ..
 - 发布构建：`./scripts/build.ps1`（release exe 在 `target\release\recorder-tauri.exe`）。未引入 `@tauri-apps/cli`，所以没有自动 NSIS 安装包；需要安装包时自行安装 Tauri CLI 并执行 `tauri build --config crates/recorder-tauri/tauri.conf.json`。
 - 数据目录解析：环境变量 `RECORDER_HOME` > exe 向上找到含 `data\memory.json` 的仓库根 > exe 所在目录。
 
+## 下载
+
+Windows 免安装版 `recorder-tauri.exe` 见 [Releases](https://github.com/hype1type/Recorder/releases)：推送 `v*` tag 后由 GitHub Actions（windows-latest）自动跑检查门、编译 release exe 并上传到对应 Release。
+
+## 设置（侧边栏左下角齿轮）
+
+| 分类 | 能改什么 |
+|---|---|
+| 记录卡片 | 卡片上 12 项显示字段的开关，右侧用真实记录实时预览 |
+| 界面与交互 | 配色克制程度（低饱和 / 标准 / 单色）、强调色、失效记录底色、过渡动效、启动收起侧边栏、删除二次确认 |
+| 数据与存储 | 数据目录（打开 / 复制）、存储概览、自动刷新间隔、记住界面状态、状态栏数据目录、设置备份（复制 / 导入）、恢复默认与清理本地缓存 |
+| 关于 | 版本、技术栈、数据文件、快捷键、仓库入口 |
+
+所有设置只写本地 `localStorage`（`recorder.ui.*`），不改 `memory.json`；「界面与交互」通过 `<html>` 上的 `data-color-mode / data-accent / data-failed-row / data-motion` 驱动 `styles/base.css` 的设计令牌，全窗口一起生效。
+
 ## 文档索引
 
 | 文档 | 内容 |
