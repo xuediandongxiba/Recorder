@@ -12,10 +12,18 @@ import {
   COLOR_MODE_OPTIONS,
   DEFAULT_UI_PREFS,
   FAILED_ROW_OPTIONS,
+  FONT_BASE_PX,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
+  PAGE_FONT_OPTIONS,
+  clampFontSize,
+  fontSizeOf,
+  fontZoomVarsOf,
   sameUiPrefs,
   themeAttrsOf,
   uiToneSummary,
   type FailedRowStyle,
+  type PageFontKey,
   type UiPrefs,
 } from '../../ui/settings'
 import { useNotice } from '../../ui/notice'
@@ -24,15 +32,27 @@ import { useUiSettingsStore } from '../../stores/settings'
 const uiSettings = useUiSettingsStore()
 const { notice, show } = useNotice()
 
-const draft = reactive<UiPrefs>({ ...uiSettings.uiPrefs })
+const draft = reactive<UiPrefs>({ ...uiSettings.uiPrefs, pageFonts: { ...uiSettings.uiPrefs.pageFonts } })
 const dirty = computed(() => !sameUiPrefs(draft, uiSettings.uiPrefs))
 const toneSummary = computed(() => uiToneSummary(draft))
+/** 已单独设置字号的界面数量。 */
+const fontOverrideCount = computed(
+  () => PAGE_FONT_OPTIONS.filter((p) => draft.pageFonts[p.key] != null).length,
+)
+/** 字号下拉候选（跟随默认 + 各档 px）。 */
+const fontPxOptions = Array.from(
+  { length: FONT_SIZE_MAX - FONT_SIZE_MIN + 1 },
+  (_, i) => FONT_SIZE_MIN + i,
+)
 
 /** 把草稿写到 <html>（实时预览，不落盘）。 */
 function applyDraft(): void {
   if (typeof document === 'undefined') return
   for (const [name, value] of Object.entries(themeAttrsOf(draft))) {
     document.documentElement.setAttribute(name, value)
+  }
+  for (const [name, value] of Object.entries(fontZoomVarsOf(draft))) {
+    document.documentElement.style.setProperty(name, value)
   }
 }
 watch(draft, applyDraft, { deep: true })
@@ -51,13 +71,25 @@ function pickFailedRow(key: FailedRowStyle): void {
 function toggle(key: 'motion' | 'sidebarMini' | 'confirmDelete'): void {
   draft[key] = !draft[key]
 }
+function setFontBase(value: number | string): void {
+  draft.fontBase = clampFontSize(Number(value))
+}
+/** 单个界面字号：'' / 'default' 表示跟随默认字号。 */
+function setPageFont(key: PageFontKey, value: string): void {
+  draft.pageFonts[key] = value === 'default' || value === '' ? null : clampFontSize(Number(value))
+}
+function resetFonts(): void {
+  draft.fontBase = FONT_BASE_PX
+  for (const p of PAGE_FONT_OPTIONS) draft.pageFonts[p.key] = null
+  show('字号已恢复默认（13px 基准，各页面跟随默认）')
+}
 function saveSettings(): void {
   const changed = uiSettings.saveUiPrefs({ ...draft })
   show(changed ? '界面设置已保存，全窗口立即生效' : '当前设置已是最新，无需保存')
 }
 function applyReset(): void {
-  Object.assign(draft, DEFAULT_UI_PREFS)
-  show('已恢复默认配色（低饱和 · 靛蓝），保存后长期生效')
+  Object.assign(draft, DEFAULT_UI_PREFS, { pageFonts: { ...DEFAULT_UI_PREFS.pageFonts } })
+  show('已恢复默认配色（低饱和 · 靛蓝）与默认字号，保存后长期生效')
 }
 </script>
 
@@ -79,6 +111,68 @@ function applyReset(): void {
         </div>
         <span class="meta">{{ toneSummary }}</span>
       </div>
+
+      <section class="set-card" data-testid="settings-group-font">
+        <div class="sc-head">
+          <span class="sc-ico">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 4.2V3h10v1.2M8 3v10M6 13h4" />
+            </svg>
+          </span>
+          <div class="sc-head-copy">
+            <div class="sc-title">字体大小</div>
+            <div class="sc-sub">{{ FONT_BASE_PX }}px 为基准，调大后整页连同比距一起等比放大，不只是字变大</div>
+          </div>
+          <span class="sc-count">{{ fontOverrideCount ? '已单独设置 ' + fontOverrideCount + ' 项' : '全部跟随默认' }}</span>
+        </div>
+
+        <div class="font-base-row">
+          <div class="sr-text">
+            <div class="sr-name">默认字号</div>
+            <div class="sr-desc">所有「跟随默认」的界面都用这个字号</div>
+          </div>
+          <input
+            class="font-slider"
+            type="range"
+            :min="FONT_SIZE_MIN"
+            :max="FONT_SIZE_MAX"
+            step="1"
+            :value="draft.fontBase"
+            aria-label="默认字号"
+            data-testid="font-base"
+            @input="setFontBase(($event.target as HTMLInputElement).value)"
+          />
+          <span class="font-px" data-testid="font-base-value">{{ draft.fontBase }} px</span>
+        </div>
+
+        <div class="font-group-head">
+          <span class="fg-title">单独设置各页面</span>
+          <span class="fg-sub">只给需要的页面单独调，其余选「跟随默认」</span>
+          <button type="button" class="set-btn ghost tiny" data-testid="font-reset" @click="resetFonts">
+            字号恢复默认
+          </button>
+        </div>
+        <div class="font-grid">
+          <label v-for="p in PAGE_FONT_OPTIONS" :key="p.key" class="font-item" :data-testid="'font-' + p.key">
+            <span class="fi-text">
+              <span class="fi-name">
+                {{ p.name }}
+                <span class="fi-px" :class="{ own: draft.pageFonts[p.key] != null }">{{ fontSizeOf(draft, p.key) }}px</span>
+              </span>
+              <span class="fi-desc">{{ p.desc }}</span>
+            </span>
+            <select
+              class="font-select"
+              :value="draft.pageFonts[p.key] ?? 'default'"
+              :aria-label="p.name + ' 字号'"
+              @change="setPageFont(p.key, ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="default">跟随默认</option>
+              <option v-for="px in fontPxOptions" :key="px" :value="px">{{ px }}px</option>
+            </select>
+          </label>
+        </div>
+      </section>
 
       <section class="set-card" data-testid="settings-group-color">
         <div class="sc-head">
