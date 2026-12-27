@@ -1,10 +1,19 @@
 /**
- * 记录卡片显示设置（纯数据与纯函数，供设置页、Pinia store、单测复用）。
+ * 设置项（纯数据与纯函数，供设置页、Pinia store、单测复用）。
  *
- * 设置项只控制「卡片上哪些信息显示」，不修改记录数据本身；
- * 新增可配置字段时：在 RECORD_CARD_FIELDS / DEFAULT_CARD_FIELDS /
- * CARD_FIELD_GROUPS 中补一项，并在 RecordRow.vue 中用 fields.<key> 控制即可。
+ * 三个部分：
+ *   1. 记录卡片显示（cardFields）—— 只控制卡片上显示哪些信息，不改记录数据；
+ *   2. 界面与交互（uiPrefs）—— 配色克制程度、强调色、动效、失效底色、启动行为、删除确认；
+ *   3. 数据与存储（dataPrefs）—— 自动刷新间隔、是否记住界面状态、状态栏数据目录、设置备份。
+ *
+ * 约定（与 AGENTS.md 一致）：所有设置只保存在本地 localStorage，不写入 memory.json；
+ * 新增设置项时在对应的 DEFAULT_* / 归一化函数 / 选项表里各补一处，界面按选项表渲染。
  */
+
+/* ============================================================
+   1. 记录卡片显示
+   ============================================================ */
+
 export const RECORD_CARD_FIELDS = [
   'date',
   'failure',
@@ -117,4 +126,275 @@ export function countEnabledCardFields(fields: RecordCardFields): number {
 /** 比较两份字段表是否一致（用于设置页「有未保存更改」提示）。 */
 export function sameCardFields(a: RecordCardFields, b: RecordCardFields): boolean {
   return RECORD_CARD_FIELDS.every((k) => a[k] === b[k])
+}
+
+/* ============================================================
+   2. 界面与交互
+   ============================================================ */
+
+/**
+ * 配色克制程度（核心解决「颜色太多累眼」）：
+ * - calm：低饱和（默认）。强调色与状态色只出现在文字/描边/小圆点上，大面积铺底改成中性灰。
+ * - standard：标准。保留原版 CarRe 的浅色铺底（蓝色浅底、失效红底等）。
+ * - mono：单色。除一个强调色外全部走中性灰，状态只靠文字与图标区分。
+ */
+export const COLOR_MODES = ['calm', 'standard', 'mono'] as const
+export type ColorMode = (typeof COLOR_MODES)[number]
+
+export interface ColorModeOption {
+  key: ColorMode
+  name: string
+  desc: string
+  /** 预览色卡（3 个色块，与实际令牌一致） */
+  swatch: [string, string, string]
+}
+
+export const COLOR_MODE_OPTIONS: ColorModeOption[] = [
+  {
+    key: 'calm',
+    name: '低饱和',
+    desc: '推荐。彩色只做点缀，卡片底色走中性灰，长时间看不累眼',
+    swatch: ['#eef1f6', '#8b96a8', '#4a69bd'],
+  },
+  {
+    key: 'standard',
+    name: '标准',
+    desc: '保留原有浅色铺底：蓝色浅底标签、失效记录浅红底',
+    swatch: ['#e8edf9', '#fdf2f2', '#4a69bd'],
+  },
+  {
+    key: 'mono',
+    name: '单色',
+    desc: '几乎不用彩色，状态只靠文字与图标区分，最素净',
+    swatch: ['#f1f2f4', '#6b7280', '#4b5563'],
+  },
+]
+
+/** 强调色：都经过降饱和处理，避免刺眼。 */
+export const ACCENTS = ['blue', 'ink', 'forest', 'clay'] as const
+export type AccentKey = (typeof ACCENTS)[number]
+
+export interface AccentOption {
+  key: AccentKey
+  name: string
+  desc: string
+  swatch: string
+}
+
+export const ACCENT_OPTIONS: AccentOption[] = [
+  { key: 'blue', name: '靛蓝', desc: '默认，接近原来的主色', swatch: '#4a69bd' },
+  { key: 'ink', name: '石墨', desc: '接近中性灰，最不抢眼', swatch: '#4b5563' },
+  { key: 'forest', name: '墨绿', desc: '偏冷的深绿，适合长期盯屏', swatch: '#3f6b5f' },
+  { key: 'clay', name: '陶土', desc: '暖调棕橙，低饱和', swatch: '#8a5a44' },
+]
+
+/** 失效记录底色：edge = 白底 + 左侧色条（默认，最克制）；tint = 原版浅红底。 */
+export const FAILED_ROW_STYLES = ['edge', 'tint'] as const
+export type FailedRowStyle = (typeof FAILED_ROW_STYLES)[number]
+
+export const FAILED_ROW_OPTIONS: { key: FailedRowStyle; name: string; desc: string }[] = [
+  { key: 'edge', name: '左侧色条', desc: '白底 + 左侧一条细红线，信息更清楚' },
+  { key: 'tint', name: '浅红铺底', desc: '与原来一致，整行浅红底' },
+]
+
+export interface UiPrefs {
+  /** 配色克制程度 */
+  colorMode: ColorMode
+  /** 强调色 */
+  accent: AccentKey
+  /** 保留界面过渡与入场动效 */
+  motion: boolean
+  /** 失效记录底色 */
+  failedRow: FailedRowStyle
+  /** 启动时收起侧边栏 */
+  sidebarMini: boolean
+  /** 删除记录前二次确认 */
+  confirmDelete: boolean
+}
+
+export const DEFAULT_UI_PREFS: UiPrefs = {
+  colorMode: 'calm',
+  accent: 'blue',
+  motion: true,
+  failedRow: 'edge',
+  sidebarMini: false,
+  confirmDelete: true,
+}
+
+export const UI_PREFS_STORAGE_KEY = 'recorder.ui.prefs.v1'
+
+function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
+  return typeof value === 'string' && (options as readonly string[]).includes(value)
+}
+
+/** 归一化界面偏好：逐项校验，非法值回退默认。 */
+export function normalizeUiPrefs(raw: unknown): UiPrefs {
+  const out: UiPrefs = { ...DEFAULT_UI_PREFS }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  const obj = raw as Record<string, unknown>
+  if (isOneOf<ColorMode>(obj.colorMode, COLOR_MODES)) out.colorMode = obj.colorMode
+  if (isOneOf<AccentKey>(obj.accent, ACCENTS)) out.accent = obj.accent
+  if (isOneOf<FailedRowStyle>(obj.failedRow, FAILED_ROW_STYLES)) out.failedRow = obj.failedRow
+  if (typeof obj.motion === 'boolean') out.motion = obj.motion
+  if (typeof obj.sidebarMini === 'boolean') out.sidebarMini = obj.sidebarMini
+  if (typeof obj.confirmDelete === 'boolean') out.confirmDelete = obj.confirmDelete
+  return out
+}
+
+export function sameUiPrefs(a: UiPrefs, b: UiPrefs): boolean {
+  return (
+    a.colorMode === b.colorMode &&
+    a.accent === b.accent &&
+    a.motion === b.motion &&
+    a.failedRow === b.failedRow &&
+    a.sidebarMini === b.sidebarMini &&
+    a.confirmDelete === b.confirmDelete
+  )
+}
+
+/**
+ * 把界面偏好翻译成 <html> 上的 data-* 属性（base.css 用属性选择器切换令牌）。
+ * 纯函数，便于单测与在 main.ts 里首帧前应用，避免闪烁。
+ */
+export function themeAttrsOf(prefs: UiPrefs): Record<string, string> {
+  return {
+    'data-color-mode': prefs.colorMode,
+    'data-accent': prefs.accent,
+    'data-motion': prefs.motion ? 'on' : 'off',
+    'data-failed-row': prefs.failedRow,
+  }
+}
+
+/* ============================================================
+   3. 数据与存储
+   ============================================================ */
+
+export interface RefreshOption {
+  minutes: number
+  label: string
+  desc: string
+}
+
+/** 自动刷新（只重读本地数据文件，不会写盘）。 */
+export const REFRESH_OPTIONS: RefreshOption[] = [
+  { minutes: 0, label: '关闭', desc: '完全手动刷新' },
+  { minutes: 1, label: '1 分钟', desc: '频繁切换窗口时保持最新' },
+  { minutes: 5, label: '5 分钟', desc: '推荐，开销很小' },
+  { minutes: 15, label: '15 分钟', desc: '长时间挂在后台时使用' },
+]
+
+export const REMEMBER_UI_OPTIONS = [
+  { key: 'on', name: '记住界面状态', desc: '折叠的分组、展开的明细、筛选条件在重启后保留' },
+  { key: 'off', name: '每次重置', desc: '启动时恢复到全部展开、无筛选的状态' },
+] as const
+
+export interface DataPrefs {
+  /** 自动刷新间隔（分钟），0 = 关闭 */
+  autoRefreshMinutes: number
+  /** 记住界面状态（折叠 / 展开 / 筛选 / 时间范围） */
+  rememberUiState: boolean
+  /** 状态栏显示数据目录 */
+  showDataDirInStatus: boolean
+}
+
+export const DEFAULT_DATA_PREFS: DataPrefs = {
+  autoRefreshMinutes: 0,
+  rememberUiState: true,
+  showDataDirInStatus: true,
+}
+
+export const DATA_PREFS_STORAGE_KEY = 'recorder.ui.dataPrefs.v1'
+
+export function normalizeDataPrefs(raw: unknown): DataPrefs {
+  const out: DataPrefs = { ...DEFAULT_DATA_PREFS }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.autoRefreshMinutes === 'number') {
+    const hit = REFRESH_OPTIONS.find((o) => o.minutes === obj.autoRefreshMinutes)
+    if (hit) out.autoRefreshMinutes = hit.minutes
+  }
+  if (typeof obj.rememberUiState === 'boolean') out.rememberUiState = obj.rememberUiState
+  if (typeof obj.showDataDirInStatus === 'boolean') {
+    out.showDataDirInStatus = obj.showDataDirInStatus
+  }
+  return out
+}
+
+export function sameDataPrefs(a: DataPrefs, b: DataPrefs): boolean {
+  return (
+    a.autoRefreshMinutes === b.autoRefreshMinutes &&
+    a.rememberUiState === b.rememberUiState &&
+    a.showDataDirInStatus === b.showDataDirInStatus
+  )
+}
+
+/** 设置备份格式（剪贴板文本 / 手工保存的 JSON 都能互导）。 */
+export const BACKUP_FORMAT = 'recorder-settings'
+export const BACKUP_VERSION = 1
+
+export interface SettingsBackup {
+  format: typeof BACKUP_FORMAT
+  version: number
+  exportedAt: string
+  cardFields: RecordCardFields
+  uiPrefs: UiPrefs
+  dataPrefs: DataPrefs
+}
+
+export function buildSettingsBackup(
+  cardFields: RecordCardFields,
+  uiPrefs: UiPrefs,
+  dataPrefs: DataPrefs,
+  exportedAt: string,
+): SettingsBackup {
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt,
+    cardFields: normalizeCardFields(cardFields),
+    uiPrefs: normalizeUiPrefs(uiPrefs),
+    dataPrefs: normalizeDataPrefs(dataPrefs),
+  }
+}
+
+export type BackupParseResult =
+  | { ok: true; cardFields: RecordCardFields; uiPrefs: UiPrefs; dataPrefs: DataPrefs }
+  | { ok: false; error: string }
+
+/**
+ * 解析备份文本。要求是 JSON 对象且至少含一个可识别字段；
+ * 缺失的项按默认补齐，非法值按默认回退（宽容导入，避免用户丢设置）。
+ */
+export function parseSettingsBackup(text: string): BackupParseResult {
+  const raw = (text || '').trim()
+  if (!raw) return { ok: false, error: '内容为空，请先粘贴设置备份' }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return { ok: false, error: '不是合法的 JSON，请确认复制了完整内容' }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: '备份内容格式不正确（应为 JSON 对象）' }
+  }
+  const obj = parsed as Record<string, unknown>
+  const hasAny =
+    obj.cardFields !== undefined || obj.uiPrefs !== undefined || obj.dataPrefs !== undefined
+  if (!hasAny) {
+    return { ok: false, error: '备份里没有找到 cardFields / uiPrefs / dataPrefs' }
+  }
+  return {
+    ok: true,
+    cardFields: normalizeCardFields(obj.cardFields),
+    uiPrefs: normalizeUiPrefs(obj.uiPrefs),
+    dataPrefs: normalizeDataPrefs(obj.dataPrefs),
+  }
+}
+
+/** 由界面偏好推导「离低饱和目标还有几处彩色」之类的提示文案，用于设置页小结。 */
+export function uiToneSummary(prefs: UiPrefs): string {
+  const modeName = COLOR_MODE_OPTIONS.find((o) => o.key === prefs.colorMode)?.name || '低饱和'
+  const accentName = ACCENT_OPTIONS.find((o) => o.key === prefs.accent)?.name || '靛蓝'
+  const failed = prefs.failedRow === 'edge' ? '失效记录只留左侧色条' : '失效记录保留浅红底'
+  return `${modeName} · ${accentName} · ${failed}`
 }
