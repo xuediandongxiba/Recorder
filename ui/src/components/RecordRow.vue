@@ -56,7 +56,13 @@ const keyTitle = computed(() => {
   return parts.join(' · ')
 })
 
-const badges = computed(() => progressBadgesOf(props.record))
+const badges = computed(() => {
+  const all = progressBadgesOf(props.record)
+  // 仅送测记录：只看送测这一步，不再显示「待拍照 / 待报告」，免得造成误解
+  return props.record.send_only === true ? all.filter((b) => b.key === 'send') : all
+})
+/** 仅送测记录：测试全部完成后会自动进入已完成。 */
+const sendOnly = computed(() => props.record.send_only === true)
 const stepsTitle = computed(() =>
   badges.value.map((s) => `${s.label} ${s.on ? '已完成' : '未完成'}`).join(' · '),
 )
@@ -167,6 +173,9 @@ function labResultTitle(l: LabRecord): string {
       <span v-if="fields.projectNo && record.project_no" class="projno-chip" :title="'项目号 ' + record.project_no">
         <span class="k">项目号</span>
         <span class="v">{{ record.project_no }}</span>
+      </span>
+      <span v-if="fields.progress && sendOnly" class="only-send-tag" title="仅送测：只走送测这一步，测试完成后自动进入已完成">
+        仅送测
       </span>
       <span v-if="fields.progress" class="steps" :title="stepsTitle">
         <span
@@ -358,12 +367,12 @@ function labResultTitle(l: LabRecord): string {
 .rec-b-top {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 .rec-b-title {
   flex: 0 1 auto;
-  min-width: 72px;
+  min-width: 40px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -506,6 +515,21 @@ function labResultTitle(l: LabRecord): string {
   gap: 5px 7px;
   margin-top: 4px;
   min-width: 0;
+}
+/* 仅送测标记：与项目号同一行的中性小标签 */
+.only-send-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--color-accent-soft-subtle);
+  color: var(--color-accent-deep);
+  box-shadow: inset 0 0 0 1px var(--color-accent-border);
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
 }
 .projno-chip {
   display: inline-flex;
