@@ -750,3 +750,153 @@ button:not(:disabled):active {
   background: var(--color-accent-soft);
   border-color: var(--color-accent-border);
 }
+/* ============================================================
+   界面与交互设置（设置页 → 界面与交互）
+   由 stores/settings.ts 写到 <html> 的 data-* 属性驱动，全窗口统一生效：
+     data-accent      强调色        blue(默认) / ink / forest / clay
+     data-color-mode  配色克制程度  calm(默认) / standard / mono
+     data-failed-row  失效记录底色  edge(默认) / tint
+     data-motion      动效          on(默认) / off
+   目标：默认就把"彩色面积"压到最小（只留文字、描边、小圆点），避免颜色多而累眼。
+   ============================================================ */
+
+/* ---------- 强调色 ---------- */
+html[data-accent='ink'] {
+  --color-accent: #4b5563;
+  --color-accent-deep: #3f464f;
+  --color-accent-soft: #eef0f3;
+  --color-accent-soft-subtle: #f5f6f8;
+  --color-accent-border: #d7dbe1;
+  --color-sidebar-mark: #5b6672;
+  --el-color-primary: #4b5563;
+  --el-color-primary-light-3: #818893;
+  --el-color-primary-light-5: #a5aab2;
+  --el-color-primary-light-7: #c9ccd1;
+  --el-color-primary-light-8: #dbe0e3;
+  --el-color-primary-light-9: #eef0f1;
+  --el-color-primary-dark-2: #3f464f;
+  --ring: 0 0 0 2px #eef0f3;
+}
+html[data-accent='forest'] {
+  --color-accent: #3f6b5f;
+  --color-accent-deep: #33564d;
+  --color-accent-soft: #eaf1ee;
+  --color-accent-soft-subtle: #f2f7f5;
+  --color-accent-border: #cfe0d9;
+  --color-sidebar-mark: #557a6f;
+  --el-color-primary: #3f6b5f;
+  --el-color-primary-light-3: #78988f;
+  --el-color-primary-light-5: #9fb8b1;
+  --el-color-primary-light-7: #c5d4d0;
+  --el-color-primary-light-8: #d9e4e1;
+  --el-color-primary-light-9: #edf3f1;
+  --el-color-primary-dark-2: #33564d;
+  --ring: 0 0 0 2px #eaf1ee;
+}
+html[data-accent='clay'] {
+  --color-accent: #8a5a44;
+  --color-accent-deep: #6e4836;
+  --color-accent-soft: #f4ece7;
+  --color-accent-soft-subtle: #faf4f0;
+  --color-accent-border: #e3cec3;
+  --color-sidebar-mark: #8a6a58;
+  --el-color-primary: #8a5a44;
+  --el-color-primary-light-3: #ae8b7b;
+  --el-color-primary-light-5: #c5aca1;
+  --el-color-primary-light-7: #dccbc4;
+  --el-color-primary-light-8: #e8dcd7;
+  --el-color-primary-light-9: #f4ece8;
+  --el-color-primary-dark-2: #6e4836;
+  --ring: 0 0 0 2px #f4ece7;
+}
+
+/* ---------- 配色克制程度：低饱和（默认） ----------
+   强调色只保留在文字 / 描边 / 小圆点上；所有"浅底"改成中性灰，
+   状态色（成功 / 警告 / 危险）只留文字色，不再大面积铺色。 */
+html[data-color-mode='calm'] {
+  --color-accent-soft: #eef1f6;
+  --color-accent-soft-subtle: #f5f7fa;
+  --color-success-soft: #f2f5f3;
+  --color-warning-soft: #f7f5ee;
+  --color-danger-soft: #f8f3f2;
+  --color-chip-bg: #f2f4f7;
+  --color-chip-text: #4b5565;
+  --el-color-primary-light-9: #f5f7fa;
+  --el-color-primary-light-8: #eef1f6;
+}
+
+/* ---------- 配色克制程度：标准（原版浅色铺底） ---------- */
+html[data-color-mode='standard'] {
+  --color-success: #2f855a;
+  --color-success-soft: #edf7f1;
+  --color-warning: #b8860b;
+  --color-warning-soft: #fffbf0;
+  --color-danger: #d93b30;
+  --color-danger-deep: #b32b22;
+  --color-danger-soft: #fdf2f2;
+}
+
+/* ---------- 配色克制程度：单色 ----------
+   除一个强调色外全部中性灰，状态只靠文字与图标区分。 */
+html[data-color-mode='mono'] {
+  --color-accent-soft: #f0f1f3;
+  --color-accent-soft-subtle: #f6f7f8;
+  --color-accent-border: #d7dae0;
+  --color-success: #4b5563;
+  --color-success-soft: #f2f3f5;
+  --color-warning: #5b6472;
+  --color-warning-soft: #f2f3f5;
+  --color-danger: #41485a;
+  --color-danger-deep: #2f3542;
+  --color-danger-soft: #f1f2f4;
+  --color-chip-bg: #f0f1f3;
+  --color-chip-text: #4b5563;
+  --el-color-primary-light-9: #f6f7f8;
+  --el-color-primary-light-8: #eceef1;
+}
+
+/* ---------- 失效记录底色 ---------- */
+html[data-failed-row='edge'] .failed-row {
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  box-shadow: inset 3px 0 0 var(--color-danger);
+}
+html[data-failed-row='edge'] .failed-row:hover {
+  background: var(--color-surface-hover) !important;
+}
+html[data-failed-row='edge'] .failed-row .cell-date,
+html[data-failed-row='edge'] .failed-row .date-cell {
+  color: var(--color-danger);
+}
+html[data-failed-row='tint'] .failed-row {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  box-shadow: inset 3px 0 0 #ef4444;
+}
+html[data-failed-row='tint'] .failed-row:hover {
+  background: #fee8e8 !important;
+}
+html[data-failed-row='tint'] .failed-row .cell-date,
+html[data-failed-row='tint'] .failed-row .date-cell {
+  color: #b91c1c;
+}
+/* 单色模式下即使选"浅红铺底"也不上红：改用中性底 + 深灰文字 */
+html[data-color-mode='mono'] .failed-row,
+html[data-color-mode='mono'][data-failed-row='tint'] .failed-row {
+  background: #f6f7f9 !important;
+  color: #41485a !important;
+  box-shadow: inset 3px 0 0 #6b7280;
+}
+
+/* ---------- 动效 ---------- */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+html[data-motion='off'] .rec-drawer,
+html[data-motion='off'] .settings-toast,
+html[data-motion='off'] .el-message {
+  animation: none !important;
+}
