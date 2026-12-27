@@ -11,6 +11,21 @@
   overflow: hidden;
 }
 
+/* 设置页「字体大小」：默认字号 + 每页单独覆盖（stores/settings.ts 写 --font-zoom-*）。
+   13px 是基准，14px/15px 等比放大整页；未设置过的页面跟随默认字号。 */
+.page-pane[data-page='main'] {
+  zoom: var(--font-zoom-main, 1);
+}
+.page-pane[data-page='pending'] {
+  zoom: var(--font-zoom-pending, 1);
+}
+.page-pane[data-page='summary'] {
+  zoom: var(--font-zoom-summary, 1);
+}
+.page-pane[data-page='settings'] {
+  zoom: var(--font-zoom-settings, 1);
+}
+
 .page-head {
   flex: none;
   height: 32px;

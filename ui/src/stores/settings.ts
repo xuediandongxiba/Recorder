@@ -15,6 +15,7 @@ import {
   sameDataPrefs,
   sameUiPrefs,
   themeAttrsOf,
+  fontZoomVarsOf,
   type DataPrefs,
   type RecordCardFields,
   type SettingsBackup,
@@ -53,12 +54,15 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
   const uiPrefs = reactive<UiPrefs>(normalizeUiPrefs(readJson(UI_PREFS_STORAGE_KEY)))
   const dataPrefs = reactive<DataPrefs>(normalizeDataPrefs(readJson(DATA_PREFS_STORAGE_KEY)))
 
-  /** 把当前界面偏好写到 <html> 上（base.css 用属性选择器切换令牌）。 */
+  /** 把当前界面偏好写到 <html> 上（base.css 用属性选择器切换令牌，pages.css 用变量做每页缩放）。 */
   function applyTheme(): void {
     if (typeof document === 'undefined') return
     const el = document.documentElement
     for (const [name, value] of Object.entries(themeAttrsOf(uiPrefs))) {
       el.setAttribute(name, value)
+    }
+    for (const [name, value] of Object.entries(fontZoomVarsOf(uiPrefs))) {
+      el.style.setProperty(name, value)
     }
   }
 

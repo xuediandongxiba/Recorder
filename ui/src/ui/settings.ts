@@ -77,8 +77,8 @@ export const CARD_FIELD_GROUPS: CardFieldGroup[] = [
     title: '标识与进度',
     sub: '识别样品与当前所处阶段',
     fields: [
-      { key: 'partNo', name: '件号', desc: '样品件号标签，如 NR001' },
-      { key: 'sampleType', name: '样品类型', desc: '内部 / 客户返回件 / 供应商件等' },
+      { key: 'partNo', name: '件号', desc: '关键信息：与测试名称同一行、同一颜色显示，不再单独占一排' },
+      { key: 'sampleType', name: '样品类型', desc: '关键信息：紧跟在件号后面，与名称同一行同一颜色' },
       { key: 'projectNo', name: '项目号', desc: '关联的项目号，如 P-191622-09-14-03' },
       { key: 'progress', name: '三步进度徽章', desc: '拍照 / 送测 / 报告 完成状态' },
     ],
@@ -210,6 +210,34 @@ export interface UiPrefs {
   sidebarMini: boolean
   /** 删除记录前二次确认 */
   confirmDelete: boolean
+  /** 默认字号（px，13 为基准；各页等比缩放） */
+  fontBase: number
+  /** 各页面单独字号覆盖，null = 跟随默认字号 */
+  pageFonts: PageFonts
+}
+
+/** 可单独设置字号的界面（对应各页面根节点的 data-page）。 */
+export const PAGE_FONT_KEYS = ['main', 'pending', 'summary', 'settings'] as const
+export type PageFontKey = (typeof PAGE_FONT_KEYS)[number]
+export type PageFonts = Record<PageFontKey, number | null>
+
+export const PAGE_FONT_OPTIONS: { key: PageFontKey; name: string; desc: string }[] = [
+  { key: 'main', name: '主界面', desc: '记录列表、筛选条与「新增记录」' },
+  { key: 'pending', name: '送测中', desc: '时间轴项目卡与待完成送测' },
+  { key: 'summary', name: '全部记录统计', desc: '项目侧栏、统计磁贴与导出' },
+  { key: 'settings', name: '设置', desc: '本页的分类导航与各面板' },
+]
+
+/** 字号基准：13px 时缩放为 1，其它值等比放大 / 缩小。 */
+export const FONT_BASE_PX = 13
+export const FONT_SIZE_MIN = 11
+export const FONT_SIZE_MAX = 18
+
+export const DEFAULT_PAGE_FONTS: PageFonts = {
+  main: null,
+  pending: null,
+  summary: null,
+  settings: null,
 }
 
 export const DEFAULT_UI_PREFS: UiPrefs = {
@@ -219,6 +247,8 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   failedRow: 'edge',
   sidebarMini: false,
   confirmDelete: true,
+  fontBase: FONT_BASE_PX,
+  pageFonts: { ...DEFAULT_PAGE_FONTS },
 }
 
 export const UI_PREFS_STORAGE_KEY = 'recorder.ui.prefs.v1'
@@ -227,9 +257,26 @@ function isOneOf<T extends string>(value: unknown, options: readonly T[]): value
   return typeof value === 'string' && (options as readonly string[]).includes(value)
 }
 
+/** 字号取整并夹到可用区间；非法值返回 fallback。 */
+export function clampFontSize(raw: unknown, fallback = FONT_BASE_PX): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback
+  return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(raw)))
+}
+
+function normalizePageFonts(raw: unknown): PageFonts {
+  const out: PageFonts = { ...DEFAULT_PAGE_FONTS }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  const obj = raw as Record<string, unknown>
+  for (const key of PAGE_FONT_KEYS) {
+    const value = obj[key]
+    out[key] = typeof value === 'number' && Number.isFinite(value) ? clampFontSize(value) : null
+  }
+  return out
+}
+
 /** 归一化界面偏好：逐项校验，非法值回退默认。 */
 export function normalizeUiPrefs(raw: unknown): UiPrefs {
-  const out: UiPrefs = { ...DEFAULT_UI_PREFS }
+  const out: UiPrefs = { ...DEFAULT_UI_PREFS, pageFonts: { ...DEFAULT_PAGE_FONTS } }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
   const obj = raw as Record<string, unknown>
   if (isOneOf<ColorMode>(obj.colorMode, COLOR_MODES)) out.colorMode = obj.colorMode
@@ -238,6 +285,29 @@ export function normalizeUiPrefs(raw: unknown): UiPrefs {
   if (typeof obj.motion === 'boolean') out.motion = obj.motion
   if (typeof obj.sidebarMini === 'boolean') out.sidebarMini = obj.sidebarMini
   if (typeof obj.confirmDelete === 'boolean') out.confirmDelete = obj.confirmDelete
+  if (obj.fontBase !== undefined) out.fontBase = clampFontSize(obj.fontBase)
+  out.pageFonts = normalizePageFonts(obj.pageFonts)
+  return out
+}
+
+/** 某个界面实际生效的字号（px）：页面单独设置优先，否则用默认字号。 */
+export function fontSizeOf(prefs: UiPrefs, page: PageFontKey): number {
+  const own = prefs.pageFonts?.[page]
+  return typeof own === 'number' ? clampFontSize(own) : clampFontSize(prefs.fontBase)
+}
+
+/** 某个界面的缩放比例（13px 基准）。 */
+export function fontZoomOf(prefs: UiPrefs, page: PageFontKey): number {
+  return Math.round((fontSizeOf(prefs, page) / FONT_BASE_PX) * 1000) / 1000
+}
+
+/**
+ * 各界面的缩放 CSS 变量（base.css / pages.css 里 .page-pane[data-page=...] 直接消费）。
+ * 纯函数，便于单测与在 main.ts 首帧前应用。
+ */
+export function fontZoomVarsOf(prefs: UiPrefs): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const key of PAGE_FONT_KEYS) out[`--font-zoom-${key}`] = String(fontZoomOf(prefs, key))
   return out
 }
 
@@ -248,7 +318,9 @@ export function sameUiPrefs(a: UiPrefs, b: UiPrefs): boolean {
     a.motion === b.motion &&
     a.failedRow === b.failedRow &&
     a.sidebarMini === b.sidebarMini &&
-    a.confirmDelete === b.confirmDelete
+    a.confirmDelete === b.confirmDelete &&
+    a.fontBase === b.fontBase &&
+    PAGE_FONT_KEYS.every((k) => (a.pageFonts?.[k] ?? null) === (b.pageFonts?.[k] ?? null))
   )
 }
 

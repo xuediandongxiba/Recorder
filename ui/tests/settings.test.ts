@@ -5,8 +5,16 @@ import {
   DEFAULT_CARD_FIELDS,
   DEFAULT_DATA_PREFS,
   DEFAULT_UI_PREFS,
+  FONT_BASE_PX,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
+  PAGE_FONT_KEYS,
   buildSettingsBackup,
+  clampFontSize,
   countEnabledCardFields,
+  fontZoomOf,
+  fontZoomVarsOf,
+  fontSizeOf,
   normalizeCardFields,
   normalizeDataPrefs,
   normalizeUiPrefs,
@@ -87,6 +95,52 @@ describe('界面与交互偏好', () => {
     expect(text).toContain('低饱和')
     expect(text).toContain('墨绿')
     expect(text).toContain('左侧色条')
+  })
+})
+
+describe('字体大小（默认 + 每页单独设置）', () => {
+  it('默认 13px 基准，各页面跟随默认', () => {
+    expect(FONT_BASE_PX).toBe(13)
+    expect(DEFAULT_UI_PREFS.fontBase).toBe(FONT_BASE_PX)
+    for (const key of PAGE_FONT_KEYS) expect(DEFAULT_UI_PREFS.pageFonts[key]).toBeNull()
+    expect(fontZoomOf(DEFAULT_UI_PREFS, 'main')).toBe(1)
+  })
+
+  it('clampFontSize 取整并夹到区间内', () => {
+    expect(clampFontSize(15)).toBe(15)
+    expect(clampFontSize(14.6)).toBe(15)
+    expect(clampFontSize(99)).toBe(FONT_SIZE_MAX)
+    expect(clampFontSize(-3)).toBe(FONT_SIZE_MIN)
+    expect(clampFontSize('15')).toBe(FONT_BASE_PX)
+  })
+
+  it('页面单独设置优先，未设置时跟随默认', () => {
+    const prefs = normalizeUiPrefs({ fontBase: 14, pageFonts: { summary: 18, pending: null } })
+    expect(fontSizeOf(prefs, 'main')).toBe(14)
+    expect(fontSizeOf(prefs, 'summary')).toBe(18)
+    expect(fontSizeOf(prefs, 'pending')).toBe(14)
+    expect(fontZoomOf(prefs, 'summary')).toBeCloseTo(1.385, 3)
+  })
+
+  it('归一化：非法字号回退，非法页面键被忽略', () => {
+    const prefs = normalizeUiPrefs({ fontBase: 'big', pageFonts: { main: 100, nope: 16 } })
+    expect(prefs.fontBase).toBe(FONT_BASE_PX)
+    expect(prefs.pageFonts.main).toBe(FONT_SIZE_MAX)
+    expect(Object.keys(prefs.pageFonts).sort()).toEqual([...PAGE_FONT_KEYS].sort())
+  })
+
+  it('fontZoomVarsOf 为每个页面输出 CSS 变量', () => {
+    const vars = fontZoomVarsOf(normalizeUiPrefs({ fontBase: 13, pageFonts: { settings: 16 } }))
+    expect(vars['--font-zoom-main']).toBe('1')
+    expect(vars['--font-zoom-settings']).toBe('1.231')
+    expect(Object.keys(vars)).toHaveLength(PAGE_FONT_KEYS.length)
+  })
+
+  it('sameUiPrefs 能识别字号差异', () => {
+    const base = normalizeUiPrefs({})
+    expect(sameUiPrefs(base, normalizeUiPrefs({}))).toBe(true)
+    expect(sameUiPrefs(base, normalizeUiPrefs({ fontBase: 15 }))).toBe(false)
+    expect(sameUiPrefs(base, normalizeUiPrefs({ pageFonts: { main: 15 } }))).toBe(false)
   })
 })
 
