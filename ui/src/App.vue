@@ -199,6 +199,21 @@ const dataDirLabel = computed(() => {
   return dir ? basenameOf(dir) + '/' : 'data/'
 })
 
+// ---------- 数据与存储：自动刷新（只重读数据文件，从不写盘） ----------
+let autoRefreshTimer: ReturnType<typeof setInterval> | null = null
+function setupAutoRefresh(): void {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer)
+    autoRefreshTimer = null
+  }
+  const minutes = uiSettings.dataPrefs.autoRefreshMinutes
+  if (!minutes) return
+  autoRefreshTimer = setInterval(() => {
+    void store.refresh().catch((e) => console.error('auto refresh failed', e))
+  }, minutes * 60 * 1000)
+}
+watch(() => uiSettings.dataPrefs.autoRefreshMinutes, setupAutoRefresh)
+
 function setPage(next: AppPage): void {
   if (page.value === next) return
   closeCtx()
@@ -475,6 +490,7 @@ const UI_STORAGE_KEYS = {
 } as const
 function loadStoredFlags(key: string): Record<string, boolean> {
   const out: Record<string, boolean> = {}
+  if (!uiSettings.dataPrefs.rememberUiState) return out
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return out
@@ -489,6 +505,7 @@ function loadStoredFlags(key: string): Record<string, boolean> {
   return out
 }
 function saveStoredFlags(key: string, value: Record<string, boolean>): void {
+  if (!uiSettings.dataPrefs.rememberUiState) return
   try {
     const slim: Record<string, boolean> = {}
     for (const [k, v] of Object.entries(value)) if (v) slim[k] = true
@@ -567,14 +584,17 @@ async function ctxDelete(): Promise<void> {
   const c = ctx.value
   closeCtx()
   if (!c) return
-  try {
-    await ElMessageBox.confirm(`确定删除这条记录吗？\n\n${c.record.display_name}`, '确认删除', {
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
-  } catch {
-    return
+  // 「界面与交互 → 删除记录前二次确认」关闭时直接删除（默认开启）
+  if (uiSettings.uiPrefs.confirmDelete) {
+    try {
+      await ElMessageBox.confirm(`确定删除这条记录吗？\n\n${c.record.display_name}`, '确认删除', {
+        confirmButtonText: '删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+      })
+    } catch {
+      return
+    }
   }
   try {
     await recApi.recordDelete(c.record.id)
@@ -725,7 +745,9 @@ void addDaysStr
 onMounted(async () => {
   document.addEventListener('mousedown', onDocDown)
   window.addEventListener('keydown', onKeydown)
-  if (window.innerWidth < 900) mini.value = true
+  // 「界面与交互 → 启动时收起侧边栏」；窄窗口默认也收起
+  if (uiSettings.uiPrefs.sidebarMini || window.innerWidth < 900) mini.value = true
+  setupAutoRefresh()
   await store.init()
   const types = store.bootstrap?.sampleTypes || []
   if (types.length && !types.includes(f.sampleType)) f.sampleType = types[0]
@@ -756,6 +778,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onDocDown)
   window.removeEventListener('keydown', onKeydown)
   if (hintTimer) clearTimeout(hintTimer)
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer)
   clearUndo()
   for (const fn of unlisten) fn()
   unlisten = []
@@ -1343,7 +1366,10 @@ onBeforeUnmount(() => {
     </div>
 
     <footer class="statusbar" data-testid="statusbar">
-      <span class="st-item"><i class="st-dot"></i>本地数据已就绪 · {{ dataDirLabel }}</span>
+      <span class="st-item">
+        <i class="st-dot"></i>本地数据已就绪<template v-if="uiSettings.dataPrefs.showDataDirInStatus">
+          · {{ dataDirLabel }}</template>
+      </span>
       <span class="st-item">共 {{ store.records.length }} 条记录</span>
       <span class="sp"></span>
       <span class="st-item">待完成送测 {{ pendingCount }} 项</span>
