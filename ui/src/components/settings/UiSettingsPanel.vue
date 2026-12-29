@@ -24,6 +24,7 @@ import {
   sameUiPrefs,
   themeAttrsOf,
   uiToneSummary,
+  type ColorMode,
   type FailedRowStyle,
   type FontFamilyKey,
   type PageFontKey,
@@ -35,13 +36,28 @@ import { useUiSettingsStore } from '../../stores/settings'
 const uiSettings = useUiSettingsStore()
 const { notice, show } = useNotice()
 
-const draft = reactive<UiPrefs>({ ...uiSettings.uiPrefs, pageFonts: { ...uiSettings.uiPrefs.pageFonts } })
+const draft = reactive<UiPrefs>({
+  ...uiSettings.uiPrefs,
+  pageFonts: { ...uiSettings.uiPrefs.pageFonts },
+  pageStyles: { ...uiSettings.uiPrefs.pageStyles },
+})
 const dirty = computed(() => !sameUiPrefs(draft, uiSettings.uiPrefs))
 const toneSummary = computed(() => uiToneSummary(draft))
 /** 已单独设置字号的界面数量。 */
 const fontOverrideCount = computed(
   () => PAGE_FONT_OPTIONS.filter((p) => draft.pageFonts[p.key] != null).length,
 )
+/** 已单独设置样式的界面数量。 */
+const styleOverrideCount = computed(
+  () => PAGE_FONT_OPTIONS.filter((p) => draft.pageStyles[p.key] != null).length,
+)
+/** 全局配色样式的显示名（用于「跟随全局（xx）」）。 */
+const globalStyleName = computed(
+  () => COLOR_MODE_OPTIONS.find((o) => o.key === draft.colorMode)?.name || '',
+)
+function styleNameOf(key: ColorMode): string {
+  return COLOR_MODE_OPTIONS.find((o) => o.key === key)?.name || key
+}
 /** 字号下拉候选（跟随默认 + 各档 px）。 */
 const fontPxOptions = Array.from(
   { length: FONT_SIZE_MAX - FONT_SIZE_MIN + 1 },
@@ -94,6 +110,13 @@ function toggleFontBold(): void {
 function setPageFont(key: PageFontKey, value: string): void {
   draft.pageFonts[key] = value === 'default' || value === '' ? null : clampFontSize(Number(value))
 }
+/** 单个界面样式：'' / 'default' 表示跟随全局配色。 */
+function setPageStyle(key: PageFontKey, value: string): void {
+  draft.pageStyles[key] = value === 'default' || value === '' ? null : (value as ColorMode)
+}
+function resetStyles(): void {
+  for (const p of PAGE_FONT_OPTIONS) draft.pageStyles[p.key] = null
+}
 function resetFonts(): void {
   draft.fontBase = FONT_BASE_PX
   for (const p of PAGE_FONT_OPTIONS) draft.pageFonts[p.key] = null
@@ -104,8 +127,11 @@ function saveSettings(): void {
   show(changed ? '界面设置已保存，全窗口立即生效' : '当前设置已是最新，无需保存')
 }
 function applyReset(): void {
-  Object.assign(draft, DEFAULT_UI_PREFS, { pageFonts: { ...DEFAULT_UI_PREFS.pageFonts } })
-  show('已恢复默认配色（低饱和 · 靛蓝）与默认字号，保存后长期生效')
+  Object.assign(draft, DEFAULT_UI_PREFS, {
+    pageFonts: { ...DEFAULT_UI_PREFS.pageFonts },
+    pageStyles: { ...DEFAULT_UI_PREFS.pageStyles },
+  })
+  show('已恢复默认配色（低饱和 · 靛蓝）、默认字号与各界面样式，保存后长期生效')
 }
 </script>
 
@@ -252,6 +278,51 @@ function applyReset(): void {
             </span>
             <span class="opt-desc">{{ o.desc }}</span>
           </button>
+        </div>
+      </section>
+
+      <section class="set-card" data-testid="settings-group-page-style">
+        <div class="sc-head">
+          <span class="sc-ico">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.2" y="3" width="5" height="10" rx="1.2" />
+              <rect x="8.8" y="3" width="5" height="10" rx="1.2" />
+            </svg>
+          </span>
+          <div class="sc-head-copy">
+            <div class="sc-title">各界面样式</div>
+            <div class="sc-sub">给每个界面单独选一套配色外观，换个界面换种观感；选「跟随全局」则与上面的配色保持一致</div>
+          </div>
+          <span class="sc-count">{{ styleOverrideCount ? '已单独设置 ' + styleOverrideCount + ' 项' : '全部跟随全局' }}</span>
+        </div>
+        <div class="font-group-head">
+          <span class="fg-title">按界面覆盖</span>
+          <span class="fg-sub">只影响该界面内容区，不影响弹窗与其他页面</span>
+          <button type="button" class="set-btn ghost tiny" data-testid="page-style-reset" @click="resetStyles">
+            样式恢复跟随全局
+          </button>
+        </div>
+        <div class="font-grid">
+          <label v-for="p in PAGE_FONT_OPTIONS" :key="p.key" class="font-item" :data-testid="'page-style-' + p.key">
+            <span class="fi-text">
+              <span class="fi-name">
+                {{ p.name }}
+                <span class="fi-px" :class="{ own: draft.pageStyles[p.key] != null }">
+                  {{ draft.pageStyles[p.key] ? styleNameOf(draft.pageStyles[p.key] as ColorMode) : '跟随全局' }}
+                </span>
+              </span>
+              <span class="fi-desc">{{ p.desc }}</span>
+            </span>
+            <select
+              class="font-select"
+              :value="draft.pageStyles[p.key] ?? 'default'"
+              :aria-label="p.name + ' 样式'"
+              @change="setPageStyle(p.key, ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="default">跟随全局（{{ globalStyleName }}）</option>
+              <option v-for="o in COLOR_MODE_OPTIONS" :key="o.key" :value="o.key">{{ o.name }}</option>
+            </select>
+          </label>
         </div>
       </section>
 

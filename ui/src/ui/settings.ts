@@ -225,6 +225,8 @@ export interface UiPrefs {
   fontBase: number
   /** 各页面单独字号覆盖，null = 跟随默认字号 */
   pageFonts: PageFonts
+  /** 各页面单独的配色样式覆盖，null = 跟随全局 colorMode */
+  pageStyles: PageStyles
 }
 
 /* ---------------- 字体族 ---------------- */
@@ -310,6 +312,16 @@ export const DEFAULT_PAGE_FONTS: PageFonts = {
   settings: null,
 }
 
+/** 各界面可单独指定的配色样式（复用 ColorMode 四套令牌）；null = 跟随全局。 */
+export type PageStyles = Record<PageFontKey, ColorMode | null>
+
+export const DEFAULT_PAGE_STYLES: PageStyles = {
+  main: null,
+  pending: null,
+  summary: null,
+  settings: null,
+}
+
 export const DEFAULT_UI_PREFS: UiPrefs = {
   colorMode: 'calm',
   accent: 'blue',
@@ -321,6 +333,7 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   fontBold: false,
   fontBase: FONT_BASE_PX,
   pageFonts: { ...DEFAULT_PAGE_FONTS },
+  pageStyles: { ...DEFAULT_PAGE_STYLES },
 }
 
 export const UI_PREFS_STORAGE_KEY = 'recorder.ui.prefs.v1'
@@ -346,9 +359,24 @@ function normalizePageFonts(raw: unknown): PageFonts {
   return out
 }
 
+function normalizePageStyles(raw: unknown): PageStyles {
+  const out: PageStyles = { ...DEFAULT_PAGE_STYLES }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  const obj = raw as Record<string, unknown>
+  for (const key of PAGE_FONT_KEYS) {
+    const value = obj[key]
+    out[key] = isOneOf<ColorMode>(value, COLOR_MODES) ? value : null
+  }
+  return out
+}
+
 /** 归一化界面偏好：逐项校验，非法值回退默认。 */
 export function normalizeUiPrefs(raw: unknown): UiPrefs {
-  const out: UiPrefs = { ...DEFAULT_UI_PREFS, pageFonts: { ...DEFAULT_PAGE_FONTS } }
+  const out: UiPrefs = {
+    ...DEFAULT_UI_PREFS,
+    pageFonts: { ...DEFAULT_PAGE_FONTS },
+    pageStyles: { ...DEFAULT_PAGE_STYLES },
+  }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
   const obj = raw as Record<string, unknown>
   if (isOneOf<ColorMode>(obj.colorMode, COLOR_MODES)) out.colorMode = obj.colorMode
@@ -361,6 +389,7 @@ export function normalizeUiPrefs(raw: unknown): UiPrefs {
   if (typeof obj.fontBold === 'boolean') out.fontBold = obj.fontBold
   if (obj.fontBase !== undefined) out.fontBase = clampFontSize(obj.fontBase)
   out.pageFonts = normalizePageFonts(obj.pageFonts)
+  out.pageStyles = normalizePageStyles(obj.pageStyles)
   return out
 }
 
@@ -368,6 +397,11 @@ export function normalizeUiPrefs(raw: unknown): UiPrefs {
 export function fontSizeOf(prefs: UiPrefs, page: PageFontKey): number {
   const own = prefs.pageFonts?.[page]
   return typeof own === 'number' ? clampFontSize(own) : clampFontSize(prefs.fontBase)
+}
+
+/** 某个界面实际生效的配色样式：页面单独指定优先，否则跟随全局配色。 */
+export function pageStyleOf(prefs: UiPrefs, page: PageFontKey): ColorMode {
+  return prefs.pageStyles?.[page] ?? prefs.colorMode
 }
 
 /** 某个界面的缩放比例（13px 基准）。 */
@@ -396,7 +430,8 @@ export function sameUiPrefs(a: UiPrefs, b: UiPrefs): boolean {
     a.fontFamily === b.fontFamily &&
     a.fontBold === b.fontBold &&
     a.fontBase === b.fontBase &&
-    PAGE_FONT_KEYS.every((k) => (a.pageFonts?.[k] ?? null) === (b.pageFonts?.[k] ?? null))
+    PAGE_FONT_KEYS.every((k) => (a.pageFonts?.[k] ?? null) === (b.pageFonts?.[k] ?? null)) &&
+    PAGE_FONT_KEYS.every((k) => (a.pageStyles?.[k] ?? null) === (b.pageStyles?.[k] ?? null))
   )
 }
 

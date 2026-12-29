@@ -170,7 +170,11 @@ async function onSilentSaved(): Promise<void> {
 </script>
 
 <template>
-  <section class="page-pane" data-page="summary">
+  <section
+    class="page-pane"
+    data-page="summary"
+    :data-color-mode="uiSettings.uiPrefs.pageStyles.summary ?? undefined"
+  >
     <div class="page-head">
       <h1 class="page-title">全部记录统计</h1>
       <span class="page-sub" data-testid="sum-sub">{{ subText }}</span>

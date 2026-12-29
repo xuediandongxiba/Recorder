@@ -48,7 +48,11 @@ function select(next: SettingsTab): void {
 </script>
 
 <template>
-  <section class="page-pane settings-page" data-page="settings">
+  <section
+    class="page-pane settings-page"
+    data-page="settings"
+    :data-color-mode="uiSettings.uiPrefs.pageStyles.settings ?? undefined"
+  >
     <div class="page-head">
       <h1 class="page-title">设置</h1>
       <span class="page-sub">{{ current.sub }}</span>

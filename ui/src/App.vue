@@ -888,7 +888,12 @@ onBeforeUnmount(() => {
 
       <main class="main-area">
         <!-- 页面 1：主界面（主方案 B + 记录显示方案 B） -->
-        <section v-show="page === 'main'" class="page-pane" data-page="main">
+        <section
+          v-show="page === 'main'"
+          class="page-pane"
+          data-page="main"
+          :data-color-mode="uiSettings.uiPrefs.pageStyles.main ?? undefined"
+        >
           <div class="page-head">
             <h1 class="page-title">主界面</h1>
             <span class="page-sub">搜索筛选 · 记录管理与状态跟踪</span>

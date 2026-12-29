@@ -11,6 +11,7 @@ import { ElMessageBox } from 'element-plus'
 import type { RecordItem, SendPendingView } from '../api/types'
 import { sendPendingQuery, sendPendingSetRetrieved } from '../api/labs'
 import { useAppStore } from '../stores/app'
+import { useUiSettingsStore } from '../stores/settings'
 import { pendingLabsOf, pendingOverview } from '../ui/format'
 import { todayStr } from '../ui/date'
 import EditRecordDialog from '../components/EditRecordDialog.vue'
@@ -19,6 +20,7 @@ import PendingProjectCard from '../components/PendingProjectCard.vue'
 const emit = defineEmits<{ (e: 'changed'): void }>()
 
 const store = useAppStore()
+const uiSettings = useUiSettingsStore()
 const today = todayStr()
 const DEFAULT_CATEGORIES = ['材料', '轴承', '线切割', '化学', '测量', '其他']
 
@@ -114,7 +116,11 @@ function isEmptyShown(): boolean {
 </script>
 
 <template>
-  <section class="page-pane" data-page="pending">
+  <section
+    class="page-pane"
+    data-page="pending"
+    :data-color-mode="uiSettings.uiPrefs.pageStyles.pending ?? undefined"
+  >
     <div class="page-head">
       <h1 class="page-title">送测中</h1>
       <span class="page-sub">按项目跟进实验室进度与异常处理</span>

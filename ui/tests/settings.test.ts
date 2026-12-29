@@ -20,6 +20,7 @@ import {
   normalizeCardFields,
   normalizeDataPrefs,
   normalizeUiPrefs,
+  pageStyleOf,
   parseSettingsBackup,
   sameDataPrefs,
   sameUiPrefs,
@@ -96,6 +97,37 @@ describe('界面与交互偏好', () => {
   it('sameUiPrefs 能识别字体差异', () => {
     expect(sameUiPrefs(DEFAULT_UI_PREFS, { ...DEFAULT_UI_PREFS, fontFamily: 'segoe' })).toBe(false)
     expect(sameUiPrefs(DEFAULT_UI_PREFS, { ...DEFAULT_UI_PREFS, fontBold: true })).toBe(false)
+  })
+
+  it('各界面样式：默认全部跟随全局（null）', () => {
+    expect(DEFAULT_UI_PREFS.pageStyles).toEqual({
+      main: null,
+      pending: null,
+      summary: null,
+      settings: null,
+    })
+    expect(pageStyleOf(DEFAULT_UI_PREFS, 'main')).toBe('calm')
+  })
+
+  it('各界面样式：单独指定优先，非法值与坏结构回退 null', () => {
+    const p = normalizeUiPrefs({
+      colorMode: 'mono',
+      pageStyles: { main: 'crisp', pending: 'rainbow', summary: 'standard' },
+    })
+    expect(p.pageStyles.main).toBe('crisp')
+    expect(p.pageStyles.pending).toBeNull()
+    expect(p.pageStyles.summary).toBe('standard')
+    expect(p.pageStyles.settings).toBeNull()
+    expect(pageStyleOf(p, 'main')).toBe('crisp')
+    expect(pageStyleOf(p, 'pending')).toBe('mono')
+    expect(normalizeUiPrefs({ pageStyles: [] }).pageStyles.main).toBeNull()
+  })
+
+  it('sameUiPrefs 能识别各界面样式差异', () => {
+    const a = { ...DEFAULT_UI_PREFS, pageStyles: { ...DEFAULT_UI_PREFS.pageStyles, main: 'crisp' as const } }
+    expect(sameUiPrefs(DEFAULT_UI_PREFS, a)).toBe(false)
+    const b = normalizeUiPrefs(a)
+    expect(sameUiPrefs(a, b)).toBe(true)
   })
 
   it('themeAttrsOf 生成 base.css 需要的 data-* 属性', () => {

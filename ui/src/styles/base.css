@@ -813,7 +813,7 @@ html[data-accent='clay'] {
 /* ---------- 配色克制程度：简约清晰 ----------
    纯白卡片 + 深色文字 + 更清楚的细边框，阴影全部去掉、浅底几乎归白，
    适合"就是要看得清楚"的场景（长时间看仍不刺眼：彩色只用于强调与状态文字）。 */
-html[data-color-mode='crisp'] {
+:is(html, .page-pane)[data-color-mode='crisp'] {
   --color-bg: #f3f5f9;
   --bg: #f3f5f9;
   --bg-grad: linear-gradient(180deg, #f7f9fc 0%, #f1f4f8 100%);
@@ -869,7 +869,7 @@ html[data-font-weight='medium'] .sc-title {
 /* ---------- 配色克制程度：低饱和（默认） ----------
    强调色只保留在文字 / 描边 / 小圆点上；所有"浅底"改成中性灰，
    状态色（成功 / 警告 / 危险）只留文字色，不再大面积铺色。 */
-html[data-color-mode='calm'] {
+:is(html, .page-pane)[data-color-mode='calm'] {
   --color-accent-soft: #eef1f6;
   --color-accent-soft-subtle: #f5f7fa;
   --color-success-soft: #f2f5f3;
@@ -882,7 +882,7 @@ html[data-color-mode='calm'] {
 }
 
 /* ---------- 配色克制程度：标准（原版浅色铺底） ---------- */
-html[data-color-mode='standard'] {
+:is(html, .page-pane)[data-color-mode='standard'] {
   --color-success: #2f855a;
   --color-success-soft: #edf7f1;
   --color-warning: #b8860b;
@@ -894,7 +894,7 @@ html[data-color-mode='standard'] {
 
 /* ---------- 配色克制程度：单色 ----------
    除一个强调色外全部中性灰，状态只靠文字与图标区分。 */
-html[data-color-mode='mono'] {
+:is(html, .page-pane)[data-color-mode='mono'] {
   --color-accent-soft: #f0f1f3;
   --color-accent-soft-subtle: #f6f7f8;
   --color-accent-border: #d7dae0;
@@ -937,8 +937,8 @@ html[data-failed-row='tint'] .failed-row .date-cell {
   color: #b91c1c;
 }
 /* 单色模式下即使选"浅红铺底"也不上红：改用中性底 + 深灰文字 */
-html[data-color-mode='mono'] .failed-row,
-html[data-color-mode='mono'][data-failed-row='tint'] .failed-row {
+:is(html, .page-pane)[data-color-mode='mono'] .failed-row,
+:is(html, .page-pane)[data-color-mode='mono'][data-failed-row='tint'] .failed-row {
   background: #f6f7f9 !important;
   color: #41485a !important;
   box-shadow: inset 3px 0 0 #6b7280;
