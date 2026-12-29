@@ -35,11 +35,11 @@ Windows 免安装版 `recorder-tauri.exe` 见 [Releases](https://github.com/hype
 | 分类 | 能改什么 |
 |---|---|
 | 记录卡片 | 卡片上 12 项显示字段的开关，右侧用真实记录实时预览 |
-| 界面与交互 | 字体（系统默认 / 微软雅黑 / 等线 DengXian / Segoe UI 混排 / 等宽）与「文字加粗一档」、字号（默认 11–18px，且主界面 / 送测中 / 全部记录统计 / 设置 可各自单独设置）、配色克制程度（简约清晰 / 低饱和 / 标准 / 单色）、强调色、失效记录底色、过渡动效、启动收起侧边栏、删除二次确认 |
+| 界面与交互 | 字体（系统默认 / 微软雅黑 / 等线 DengXian / Segoe UI 混排 / 等宽）与「文字加粗一档」、字号（默认 11–18px，且主界面 / 送测中 / 全部记录统计 / 设置 可各自单独设置）、配色克制程度（简约清晰 / 低饱和 / 标准 / 单色）、**各界面样式（四个界面可单独选配色外观，默认跟随全局）**、强调色、失效记录底色、过渡动效、启动收起侧边栏、删除二次确认 |
 | 数据与存储 | 数据目录（打开 / 复制）、存储概览、自动刷新间隔、记住界面状态、状态栏数据目录、设置备份（复制 / 导入）、恢复默认与清理本地缓存 |
 | 关于 | 版本、技术栈、数据文件、快捷键、仓库入口 |
 
-所有设置只写本地 `localStorage`（`recorder.ui.*`），不改 `memory.json`；「界面与交互」的配色与字重通过 `<html>` 上的 `data-color-mode / data-accent / data-failed-row / data-motion / data-font-weight` 驱动 `styles/base.css` 的设计令牌，字体族写 `--ui-font-family`，全窗口一起生效；字体大小由 `--font-zoom-*` 变量 + `.page-pane[data-page=…]` 的 `zoom` 按页面独立生效；主界面字号变大时窗口按比例放大并夹在屏幕工作区内。
+所有设置只写本地 `localStorage`（`recorder.ui.*`），不改 `memory.json`；「界面与交互」的配色与字重通过 `<html>` 上的 `data-color-mode / data-accent / data-failed-row / data-motion / data-font-weight` 驱动 `styles/base.css` 的设计令牌，字体族写 `--ui-font-family`，全窗口一起生效；字体大小由 `--font-zoom-*` 变量 + `.page-pane[data-page=…]` 的 `zoom` 按页面独立生效；各界面单独选择的配色样式通过 `.page-pane[data-color-mode=…]` 在该页内容区覆盖同一套令牌（未单独设置的页面不输出该属性，继续跟随 `<html>` 全局配色）；主界面字号变大时窗口按比例放大并夹在屏幕工作区内。日期日历弹层统一传送到 `<body>` 以 `fixed` 定位并自动上下翻转，避免被弹窗 `overflow` 裁切。
 
 ## 文档索引
 
